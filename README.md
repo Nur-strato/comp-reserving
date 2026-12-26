@@ -11,6 +11,8 @@ All queries are written in SQL by hand, without an ORM.
 
 ## Run
 
+### With Docker
+
 Requires Node.js 22.9+ and Docker.
 
 ```bash
@@ -24,6 +26,37 @@ npm start                     # http://localhost:3000
 
 The defaults work without configuration; to change them, copy `.env.example` to `.env`.
 To reset the database: `docker compose down -v`, then start it again.
+
+### Without Docker
+
+Requires Node.js 22.9+ and PostgreSQL 16 or 17.
+
+1. Download the project and create the database:
+
+   ```bash
+   git clone https://github.com/Nur-strato/comp-reserving.git
+   cd comp-reserving
+   createdb -h localhost -U postgres comp_reserving
+   psql -h localhost -U postgres -d comp_reserving -f db/01_schema.sql
+   psql -h localhost -U postgres -d comp_reserving -f db/02_seed.sql
+   ```
+
+   Or in pgAdmin: create a database named `comp_reserving`, open the Query Tool, then open and
+   run `db/01_schema.sql` and `db/02_seed.sql`.
+
+2. Create a file named `.env` in the project folder, with your own PostgreSQL password:
+
+   ```
+   DATABASE_URL=postgres://postgres:YOUR_PASSWORD@localhost:5432/comp_reserving
+   ```
+
+3. Start the site:
+
+   ```bash
+   npm install
+   npm run build
+   npm start                     # http://localhost:3000
+   ```
 
 ## Project structure
 
@@ -108,6 +141,15 @@ erDiagram
 docker compose exec db psql -U student -d comp_reserving -f /db/queries_basic.sql
 ```
 
+Without Docker, from the project folder:
+
+```bash
+psql -h localhost -U postgres -d comp_reserving -f db/queries_basic.sql
+```
+
+Some scripts use `psql` commands such as `\copy` and `\echo`, so run them in `psql`, not in the
+pgAdmin Query Tool.
+
 | File | Contents |
 | --- | --- |
 | `db/01_schema.sql` | tables, constraints, indexes, trigger, view (runs automatically) |
@@ -126,7 +168,7 @@ To look at the structure, open `psql` with
 `docker compose exec db psql -U student -d comp_reserving` and use `\dt` (tables),
 `\d bookings` (one table), `\dv` (views) and `\du` (users).
 
-To use pgAdmin instead, register a server with host `localhost`, port `5440`, and
+To use pgAdmin with the Docker database, register a server with host `localhost`, port `5440`, and
 `student` as both username and password.
 
 ### Transactions
@@ -177,10 +219,10 @@ wide-column (Cassandra) and graph (Neo4j) databases.
 ### Import and export
 
 The script adds customers and computers from CSV files, skipping existing rows, and exports a
-bookings report. To copy the report out of the container:
+bookings report, `bookings_report.csv`. With Docker, copy it out of the container:
 
 ```bash
-docker compose cp db:/tmp/bookings_report.csv .
+docker compose cp db:/bookings_report.csv .
 ```
 
 ### Backup and restore
@@ -190,7 +232,8 @@ docker compose cp db:/tmp/bookings_report.csv .
 ./backup/restore_test.sh   # restores it into a separate database and shows the row counts
 ```
 
-The restore test never touches the main database.
+The restore test never touches the main database. These scripts use Docker; without it, the same
+backup is made with `pg_dump -h localhost -U postgres -d comp_reserving -Fc -f comp_reserving.dump`.
 
 ## Course topics
 
