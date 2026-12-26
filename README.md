@@ -12,6 +12,8 @@ All queries are written in SQL by hand, without an ORM.
 Requires Node.js 22.9+ and Docker.
 
 ```bash
+git clone https://github.com/Nur-strato/comp-reserving.git
+cd comp-reserving
 npm install
 docker compose up -d --wait   # creates the tables and demo data
 npm run build
@@ -20,6 +22,15 @@ npm start                     # http://localhost:3000
 
 The defaults work without configuration; to change them, copy `.env.example` to `.env`.
 To reset the database: `docker compose down -v`, then start it again.
+
+## Project structure
+
+| Path | Contents |
+| --- | --- |
+| `db/` | all SQL: schema, demo data, queries, transactions, import/export |
+| `backup/` | backup and restore scripts |
+| `src/` | server: `index.ts` (API), `db.ts` (connection and transactions) |
+| `public/` | web page |
 
 ## Database
 
@@ -71,7 +82,8 @@ erDiagram
 ### Normalization
 
 - **1NF:** every column holds one value; each computer is its own row, not a list inside a zone.
-- **2NF:** every table has a single-column primary key, so partial dependencies are impossible.
+- **2NF:** no column depends on only part of a key. For example, a zone is identified by club
+  and name together, and its price depends on both: "Standard" costs differently in each club.
 - **3NF:** the price belongs to the zone and customer data to the customer, so neither is
   repeated in computers or bookings.
 - **Deliberate exception:** `bookings.total_price` keeps the price at the moment of booking,
