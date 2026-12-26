@@ -2,6 +2,8 @@
 
 Final project for the Database course: a small system for booking computers in gaming clubs.
 
+**Author:** Nurmukhamed Abdumomun uulu · **ID:** 13080 · an13080@auca.kg
+
 **Stack:** PostgreSQL 16, Node.js + TypeScript (Express, `pg`), plain HTML/CSS/JS.
 All queries are written in SQL by hand, without an ORM.
 
