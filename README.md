@@ -113,13 +113,19 @@ docker compose exec db psql -U student -d comp_reserving -f /db/queries_basic.sq
 | `db/data_operations.sql` | `INSERT`, `UPDATE`, `DELETE`, upsert |
 | `db/queries_basic.sql` | filtering, sorting, search, simple joins, counting |
 | `db/queries_advanced.sql` | `HAVING`, subqueries, CTE, window functions, `EXCEPT`, `NOT EXISTS` |
+| `db/joins.sql` | `INNER`, `LEFT`, `RIGHT`, `FULL`, `CROSS` and self join |
 | `db/transactions.sql` | `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `FOR UPDATE`, isolation level |
 | `db/performance.sql` | queries with and without indexes |
+| `db/permissions.sql` | roles, users, `GRANT`, `REVOKE` |
+| `db/nosql_jsonb.sql` | documents in PostgreSQL with `JSONB` |
 | `db/import_export/import_export.sql` | loading CSV files and exporting a report |
 
 To look at the structure, open `psql` with
 `docker compose exec db psql -U student -d comp_reserving` and use `\dt` (tables),
-`\d bookings` (one table) and `\dv` (views).
+`\d bookings` (one table), `\dv` (views) and `\du` (users).
+
+To use pgAdmin instead, register a server with host `localhost`, port `5440`, and
+`student` as both username and password.
 
 ### Transactions
 
@@ -142,6 +148,30 @@ Without an index PostgreSQL reads the whole table; with one it goes straight to 
 rows. This is a single run, so exact times will differ on another computer.
 Full plans: [performance_output.txt](db/docs/performance_output.txt).
 
+### Users and permissions
+
+| Role | Can do | Cannot do |
+| --- | --- | --- |
+| `club_analyst` | read clubs, computers, bookings and payments | see customers' personal data |
+| `club_manager` | read everything, add customers, bookings and payments, cancel bookings | change prices |
+
+Users get permissions through these group roles. The three "permission denied" errors in the
+output of `permissions.sql` are expected: they prove that the limits work.
+
+### Why SQL and not NoSQL
+
+| | Relational (this project) | Document NoSQL, e.g. MongoDB |
+| --- | --- | --- |
+| Structure | fixed tables and columns | documents may have different fields |
+| Links between data | foreign keys and joins | usually nested documents |
+| Rules | mostly checked by the database | mostly checked by the application |
+| Typical use | bookings, payments | catalogues, logs, changing data |
+
+Bookings need strict rules and transactions, so a relational database fits better. For
+flexible data, such as computer specifications, PostgreSQL can also store documents:
+`nosql_jsonb.sql` shows this with `JSONB`. Other NoSQL types are key-value (Redis),
+wide-column (Cassandra) and graph (Neo4j) databases.
+
 ### Import and export
 
 The script adds customers and computers from CSV files, skipping existing rows, and exports a
@@ -162,17 +192,26 @@ The restore test never touches the main database.
 
 ## Course topics
 
-| Topic | Where |
-| --- | --- |
-| Installing PostgreSQL, creating a database | `docker-compose.yml` |
-| psql commands, table structure | section "SQL scripts" |
-| Tables, data types, constraints, keys | `db/01_schema.sql` |
-| Database design, ER diagram, normalization | section "Database" |
-| Data operations | `db/02_seed.sql`, `db/data_operations.sql` |
-| Queries, joins, aggregate functions | `db/queries_basic.sql`, `db/queries_advanced.sql` |
-| Transactions and ACID | `db/transactions.sql`, `src/index.ts` |
-| Indexes | `db/01_schema.sql`, `db/performance.sql` |
-| Import, export, backup | `db/import_export/`, `backup/` |
+| Week | Topic | Where |
+| --- | --- | --- |
+| 1 | Introduction to relational databases | sections "Database" and "Why SQL and not NoSQL" |
+| 2 | Installing PostgreSQL and pgAdmin | `docker-compose.yml`, section "SQL scripts" |
+| 3 | Basic psql commands | section "SQL scripts" |
+| 4 | First SQL query | `db/queries_basic.sql` |
+| 5 | Databases | `docker-compose.yml`, `backup/restore_test.sh` |
+| 6–8 | Tables, data types, constraints, keys, relationships | `db/01_schema.sql` |
+| 9 | Database design | ER diagram, section "Normalization" |
+| 10 | Viewing database and table structure | section "SQL scripts" |
+| 11 | Data operations | `db/02_seed.sql`, `db/data_operations.sql` |
+| 12 | Querying data | `db/queries_basic.sql` |
+| 13 | Aggregate functions | `db/queries_basic.sql`, `db/queries_advanced.sql` |
+| 14 | Joining tables | `db/joins.sql` |
+| 15 | Advanced querying | `db/queries_advanced.sql` |
+| 16 | Transactions and ACID | `db/transactions.sql`, `src/index.ts` |
+| 17 | Import, export, backup | `db/import_export/`, `backup/` |
+
+Learning outcomes outside the weekly list: indexes and performance (`db/performance.sql`),
+users and permissions (`db/permissions.sql`), basic NoSQL concepts (`db/nosql_jsonb.sql`).
 
 ## Oracle learning progress
 
