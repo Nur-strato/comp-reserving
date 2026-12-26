@@ -2,6 +2,7 @@ const search = document.querySelector('#search');
 const book = document.querySelector('#book');
 const computersBox = document.querySelector('#computers');
 const message = document.querySelector('#message');
+const summary = document.querySelector('#summary');
 let selection = null; // { computerId, from, to }
 
 async function api(url, body) {
@@ -17,23 +18,49 @@ async function api(url, body) {
 }
 
 // textContent keeps user input from being treated as HTML
-function element(tag, text = '') {
+function element(tag, text = '', className = '') {
   const node = document.createElement(tag);
   node.textContent = text;
+  node.className = className;
   return node;
 }
 
-function select(value) {
-  selection = value;
-  book.querySelector('button').disabled = !value;
+function formatTime(from, to) {
+  const day = { day: 'numeric', month: 'short' };
+  const time = { hour: '2-digit', minute: '2-digit', hour12: false };
+  return `${new Date(from).toLocaleString('en-GB', { ...day, ...time })} – ${
+    new Date(to).toLocaleTimeString('en-GB', time)}`;
+}
+
+// pc is null when nothing is selected
+function select(pc, from, to) {
+  selection = pc && { computerId: pc.id, from, to };
+  book.querySelector('button').disabled = !pc;
+  if (!pc) {
+    summary.textContent = 'Choose a free computer to see the price.';
+    return;
+  }
+  const hours = (new Date(to) - new Date(from)) / 3600_000;
+  summary.replaceChildren(
+    element('strong', `${pc.zone}, computer ${pc.number}`),
+    formatTime(from, to),
+    element('strong', `${pc.price_per_hour * hours} som`, 'price'),
+  );
+}
+
+let messageTimer;
+function show(text, isError = false) {
+  clearTimeout(messageTimer);
+  message.textContent = text;
+  message.classList.toggle('error', isError);
+  messageTimer = setTimeout(() => { message.textContent = ''; }, 6000);
 }
 
 async function run(action) {
-  message.textContent = '';
   try {
     await action();
   } catch (error) {
-    message.textContent = error.message;
+    show(error.message, true);
   }
 }
 
@@ -47,32 +74,41 @@ async function loadComputers() {
   );
   computersBox.replaceChildren();
   let zone;
+  let grid;
   for (const pc of computers) {
     if (pc.zone !== zone) {
       zone = pc.zone;
-      computersBox.append(element('h3', `${zone}: ${Number(pc.price_per_hour)} som/hour`));
+      const box = element('div', '', 'zone');
+      const title = element('h3', zone);
+      title.append(element('span', `${Number(pc.price_per_hour)} som per hour`));
+      grid = element('div', '', 'pcs');
+      box.append(title, grid);
+      computersBox.append(box);
     }
-    const button = element('button', pc.number);
-    button.className = 'pc';
+    const button = element('button', pc.number, 'pc');
     button.disabled = !pc.is_free;
-    button.title = pc.is_free ? 'Free' : 'Busy';
+    button.ariaLabel = `${zone}, computer ${pc.number}, ${pc.is_free ? 'free' : 'busy'}`;
+    button.ariaPressed = 'false';
     button.onclick = () => {
-      computersBox.querySelectorAll('.pc').forEach((b) => b.setAttribute('aria-pressed', b === button));
-      select({ computerId: pc.id, from, to });
+      computersBox.querySelectorAll('.pc').forEach((b) => { b.ariaPressed = String(b === button); });
+      select(pc, from, to);
     };
-    computersBox.append(button);
+    grid.append(button);
   }
 }
 
 async function loadBookings() {
   const rows = (await api('/api/bookings')).map((b) => {
     const row = element('tr');
-    const time = `${new Date(b.starts_at).toLocaleString()} – ${new Date(b.ends_at).toLocaleTimeString()}`;
     const status = b.status === 'cancelled' ? 'cancelled' : b.is_paid ? 'paid' : 'not paid';
-    for (const text of [b.id, b.club, `${b.zone} ${b.computer}`, `${b.customer}, ${b.phone}`,
-      time, Number(b.total_price), status]) {
-      row.append(element('td', text));
-    }
+    const computer = element('td', `${b.zone} ${b.computer}`);
+    computer.append(element('small', b.club));
+    const customer = element('td', b.customer);
+    customer.append(element('small', b.phone));
+    const statusCell = element('td');
+    statusCell.append(element('span', status, `status ${status.replace(' ', '-')}`));
+    row.append(element('td', b.id), computer, customer, element('td', formatTime(b.starts_at, b.ends_at)),
+      element('td', `${Number(b.total_price)} som`), statusCell);
     const actions = element('td');
     if (status === 'not paid') {
       for (const [label, path] of [['Pay', 'pay'], ['Cancel', 'cancel']]) {
@@ -111,7 +147,7 @@ book.onsubmit = (event) => {
     });
     book.reset();
     await Promise.all([loadBookings(), loadComputers()]);
-    message.textContent = `Booking #${booking.id} created, price: ${Number(booking.total_price)} som`;
+    show(`Booking #${booking.id} created: ${Number(booking.total_price)} som`);
   });
 };
 

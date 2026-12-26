@@ -4,47 +4,59 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Computer Reservation</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Computer Reservation</h1>
-
-  <section>
-    <h2>1. Choose a time</h2>
-    <form id="search">
-      <label>Club <select name="club"></select></label>
-      <label>Start <input type="datetime-local" name="start" required></label>
-      <label>Hours <input type="number" name="hours" min="1" max="12" value="2" required></label>
-      <button>Show computers</button>
-    </form>
-  </section>
-
-  <section>
-    <h2>2. Choose a computer</h2>
-    <div id="computers"></div>
-  </section>
-
-  <section>
-    <h2>3. Book it</h2>
-    <form id="book">
-      <label>Name <input name="fullName" maxlength="100" required></label>
-      <label>Phone <input name="phone" placeholder="+996000000000" pattern="\+[0-9]{9,15}" required></label>
-      <button disabled>Book</button>
-    </form>
-    <p id="message" role="status"></p>
-  </section>
-
-  <section>
-    <h2>Bookings</h2>
-    <div class="scroll">
-      <table>
-        <thead>
-          <tr><th>#</th><th>Club</th><th>Computer</th><th>Customer</th><th>Time</th><th>Price</th><th>Status</th><th></th></tr>
-        </thead>
-        <tbody id="bookings"></tbody>
-      </table>
+  <header>
+    <div class="page">
+      <h1>Computer Reservation</h1>
+      <p>Pick a club and a time, then choose a free computer.</p>
+      <form id="search">
+        <label>Club <select name="club"></select></label>
+        <label>Start <input type="datetime-local" name="start" required></label>
+        <label>Hours <input type="number" name="hours" min="1" max="12" value="2" required></label>
+        <button>Show computers</button>
+      </form>
     </div>
-  </section>
+  </header>
+
+  <main class="page">
+    <section>
+      <div class="heading">
+        <h2>Computers</h2>
+        <ul class="legend" aria-hidden="true">
+          <li class="free">Free</li><li class="selected">Selected</li><li class="busy">Busy</li>
+        </ul>
+      </div>
+      <div id="computers"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Your booking</h2>
+      <p id="summary"></p>
+      <form id="book">
+        <label>Name <input name="fullName" maxlength="100" autocomplete="name" required></label>
+        <label>Phone <input name="phone" type="tel" placeholder="+996000000000" pattern="\+[0-9]{9,15}"
+          title="+ and 9 to 15 digits" autocomplete="tel" required></label>
+        <button disabled>Book</button>
+      </form>
+    </section>
+
+    <section class="wide">
+      <h2>All bookings</h2>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Computer</th><th>Customer</th><th>Time</th><th>Price</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody id="bookings"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <p id="message" role="status"></p>
   <script src="app.js"></script>
 </body>
 </html>
