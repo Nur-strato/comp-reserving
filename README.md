@@ -162,6 +162,12 @@ The restore test never touches the main database.
 | Indexes | `db/01_schema.sql`, `db/performance.sql` |
 | Import, export, backup | `db/import_export/`, `backup/` |
 
+## Oracle learning progress
+
+Oracle University progress, completed alongside this course:
+
+![Oracle University progress](oracle_progress.png)
+
 ## Limitations
 
 This is a study project: there is no login, and payment only records a row in the database.
