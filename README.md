@@ -57,21 +57,108 @@ erDiagram
                timestamptz paid_at }
 ```
 
-- **Normalization (3NF).** The price belongs to the zone, not to every computer; customer
-  data is stored once. `bookings.total_price` is a deliberate snapshot of the price at the
-  moment of booking.
+### Relationships
+
+| Relationship | Type | How it is implemented |
+| --- | --- | --- |
+| club → zones | one-to-many | `zones.club_id` |
+| zone → computers | one-to-many | `computers.zone_id` |
+| customers ↔ computers | many-to-many | through `bookings` |
+| booking → payment | one-to-zero-or-one | `payments.booking_id` is `UNIQUE` |
+
+### Normalization
+
+- **1NF:** every column holds one value; each computer is its own row, not a list inside a zone.
+- **2NF:** every table has a single-column primary key, so partial dependencies are impossible.
+- **3NF:** the price belongs to the zone and customer data to the customer, so neither is
+  repeated in computers or bookings.
+- **Deliberate exception:** `bookings.total_price` keeps the price at the moment of booking,
+  because zone prices can change later.
+
+### Rules enforced by the database
+
 - **No double booking.** An `EXCLUDE` constraint forbids overlapping active bookings of one
   computer, even when two requests arrive at the same time.
-- **Trigger** calculates the booking price inside the database.
-- **View** `booking_details` joins all tables for the bookings list.
-- **Transactions** with row locking are used to book, pay and cancel.
-- **Indexes** on the booking's customer and start time, plus those created by constraints.
+- **Correct price.** A trigger calculates it from the zone price and the duration.
+- **Valid data.** `CHECK` constraints limit the duration (1–12 hours), phone format, status
+  and payment method.
+- **View** `booking_details` joins all six tables for the bookings list.
+
+## SQL scripts
+
+`db/` is available inside the database container, so any script can be run like this:
+
+```bash
+docker compose exec db psql -U student -d comp_reserving -f /db/queries_basic.sql
+```
 
 | File | Contents |
 | --- | --- |
-| `db/01_schema.sql` | tables, constraints, indexes, trigger, view |
-| `db/02_seed.sql` | fictional demo data |
-| `db/queries.sql` | example queries: joins, grouping, window function |
+| `db/01_schema.sql` | tables, constraints, indexes, trigger, view (runs automatically) |
+| `db/02_seed.sql` | fictional demo data (runs automatically) |
+| `db/data_operations.sql` | `INSERT`, `UPDATE`, `DELETE`, upsert |
+| `db/queries_basic.sql` | filtering, sorting, search, simple joins, counting |
+| `db/queries_advanced.sql` | `HAVING`, subqueries, CTE, window functions, `EXCEPT`, `NOT EXISTS` |
+| `db/transactions.sql` | `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `FOR UPDATE`, isolation level |
+| `db/performance.sql` | queries with and without indexes |
+| `db/import_export/import_export.sql` | loading CSV files and exporting a report |
+
+To look at the structure, open `psql` with
+`docker compose exec db psql -U student -d comp_reserving` and use `\dt` (tables),
+`\d bookings` (one table) and `\dv` (views).
+
+### Transactions
+
+Creating a booking involves two tables: the customer and the booking are saved together or
+not at all. Paying and cancelling lock the booking row first, so a booking cannot be paid and
+cancelled at the same moment. `transactions.sql` shows these ideas step by step; one error in
+its output is expected, because it demonstrates recovery with `SAVEPOINT`.
+Saved output: [transactions_output.txt](db/docs/transactions_output.txt).
+
+### Index performance
+
+Measured with `EXPLAIN ANALYZE` on about 48,000 temporary bookings:
+
+| Query | Without index | With index |
+| --- | --- | --- |
+| Bookings of one customer | 6.1 ms (Seq Scan) | 0.3 ms (Bitmap Index Scan) |
+| Bookings of one day | 8.7 ms (Seq Scan) | 0.3 ms (Index Scan) |
+
+Without an index PostgreSQL reads the whole table; with one it goes straight to the matching
+rows. This is a single run, so exact times will differ on another computer.
+Full plans: [performance_output.txt](db/docs/performance_output.txt).
+
+### Import and export
+
+The script adds customers and computers from CSV files, skipping existing rows, and exports a
+bookings report. To copy the report out of the container:
+
+```bash
+docker compose cp db:/tmp/bookings_report.csv .
+```
+
+### Backup and restore
+
+```bash
+./backup/backup.sh         # pg_dump to backup/comp_reserving.dump
+./backup/restore_test.sh   # restores it into a separate database and shows the row counts
+```
+
+The restore test never touches the main database.
+
+## Course topics
+
+| Topic | Where |
+| --- | --- |
+| Installing PostgreSQL, creating a database | `docker-compose.yml` |
+| psql commands, table structure | section "SQL scripts" |
+| Tables, data types, constraints, keys | `db/01_schema.sql` |
+| Database design, ER diagram, normalization | section "Database" |
+| Data operations | `db/02_seed.sql`, `db/data_operations.sql` |
+| Queries, joins, aggregate functions | `db/queries_basic.sql`, `db/queries_advanced.sql` |
+| Transactions and ACID | `db/transactions.sql`, `src/index.ts` |
+| Indexes | `db/01_schema.sql`, `db/performance.sql` |
+| Import, export, backup | `db/import_export/`, `backup/` |
 
 ## Limitations
 

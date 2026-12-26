@@ -1,6 +1,4 @@
--- Example queries for the project defence
-
--- 1. Free computers of club 1 for the next two hours
+-- 1. Free computers of club 1 for the next two hours (NOT EXISTS, range overlap)
 SELECT z.name AS zone, c.number, z.price_per_hour
 FROM computers c
 JOIN zones z ON z.id = c.zone_id
@@ -22,23 +20,38 @@ LEFT JOIN payments p  ON p.booking_id = b.id
 GROUP BY cl.id, cl.name
 ORDER BY revenue DESC;
 
--- 3. Customers with more than one active booking
+-- 3. Customers with more than one active booking (HAVING)
 SELECT cu.full_name, COUNT(*) AS bookings, SUM(b.total_price) AS total
 FROM customers cu
 JOIN bookings b ON b.customer_id = cu.id AND b.status = 'active'
 GROUP BY cu.id, cu.full_name
 HAVING COUNT(*) > 1;
 
--- 4. Customers ranked by booked amount (window function)
-SELECT full_name, total, RANK() OVER (ORDER BY total DESC) AS place
-FROM (
+-- 4. Customers ranked by booked amount (CTE and window function)
+WITH totals AS (
     SELECT cu.full_name, SUM(b.total_price) AS total
     FROM customers cu
     JOIN bookings b ON b.customer_id = cu.id AND b.status = 'active'
     GROUP BY cu.id, cu.full_name
-) t;
+)
+SELECT full_name, total, RANK() OVER (ORDER BY total DESC) AS place
+FROM totals;
 
--- 5. Unpaid active bookings, using the view
+-- 5. Revenue growing over time (running total)
+SELECT paid_at, amount, SUM(amount) OVER (ORDER BY paid_at, id) AS running_total
+FROM payments;
+
+-- 6. Zones more expensive than the average zone (subquery)
+SELECT name, price_per_hour
+FROM zones
+WHERE price_per_hour > (SELECT AVG(price_per_hour) FROM zones);
+
+-- 7. Customers who have booked but never paid (EXCEPT)
+SELECT customer_id FROM bookings
+EXCEPT
+SELECT b.customer_id FROM bookings b JOIN payments p ON p.booking_id = b.id;
+
+-- 8. Unpaid active bookings, using the view
 SELECT id, club, zone, computer, customer, total_price
 FROM booking_details
 WHERE status = 'active' AND NOT is_paid;

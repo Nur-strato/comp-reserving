@@ -1,0 +1,67 @@
+--- 1. COMMIT: the booking and its payment are saved together
+BEGIN
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+COMMIT
+ computer | total_price | is_paid
+----------+-------------+---------
+        5 |      160.00 | t
+(1 row)
+
+--- 2. ROLLBACK: the change disappears
+BEGIN
+UPDATE 1
+ inside_transaction
+--------------------
+               1.00
+(1 row)
+
+ROLLBACK
+ after_rollback
+----------------
+          80.00
+(1 row)
+
+--- 3. SAVEPOINT: computer 5 is taken (the error is expected), so book computer 6
+BEGIN
+SAVEPOINT
+psql:/db/transactions.sql:28: ERROR:  conflicting key value violates exclusion constraint "bookings_no_overlap"
+DETAIL:  Key (computer_id, tstzrange(starts_at, ends_at))=(5, ["2027-01-25 11:00:00+00","2027-01-25 13:00:00+00")) conflicts with existing key (computer_id, tstzrange(starts_at, ends_at))=(5, ["2027-01-25 10:00:00+00","2027-01-25 12:00:00+00")).
+ROLLBACK
+INSERT 0 1
+COMMIT
+ computer | status | is_paid
+----------+--------+---------
+        5 | active | t
+        6 | active | f
+(2 rows)
+
+--- 4. FOR UPDATE: lock a booking so nobody can pay for it while it is cancelled
+BEGIN
+ locked | status
+--------+--------
+ t      | active
+(1 row)
+
+UPDATE 1
+COMMIT
+--- 5. Isolation level: every query here sees the same snapshot of the data
+BEGIN
+ transaction_isolation
+-----------------------
+ repeatable read
+(1 row)
+
+ payments | revenue
+----------+---------
+        3 |  770.00
+(1 row)
+
+COMMIT
+--- Cleanup
+BEGIN
+DELETE 1
+DELETE 2
+DELETE 1
+COMMIT
