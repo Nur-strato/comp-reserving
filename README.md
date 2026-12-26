@@ -164,7 +164,7 @@ The restore test never touches the main database.
 
 ## Oracle learning progress
 
-Oracle University progress, completed alongside this course:
+My current progress on Oracle University:
 
 ![Oracle University progress](oracle_progress.png)
 
